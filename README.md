@@ -59,19 +59,19 @@ n8n · Agentes de IA (LangChain no n8n) · Groq · Llama 3.3 70B · Saída estru
 ## 📁 Estrutura
 
 ```
-├── index.html              # página interativa (GitHub Pages)
-├── assets/                 # estilo, script e dados da página
+├── docs/                   # página interativa (GitHub Pages) e preview
+│   ├── index.html
+│   └── assets/             # estilo, script e dados da página
 ├── workflows/              # os 5 workflows n8n (.json)
 ├── exemplos/               # cabeçalhos das planilhas e teste do webhook
-├── scripts/build_data.py   # atualiza assets/workflows-data.js a partir de workflows/
-└── docs/preview.png
+└── scripts/build_data.py   # atualiza docs/assets/workflows-data.js a partir de workflows/
 ```
 
 Se editar um workflow, rode `python3 scripts/build_data.py .` para atualizar o diagrama da página.
 
 ## 🌐 Publicar a página
 
-No repositório: **Settings → Pages → Source: Deploy from a branch → Branch: `main` / `(root)`**.
+No repositório: **Settings → Pages → Source: Deploy from a branch → Branch: `main` / `/docs`**.
 
 ---
 

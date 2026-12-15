@@ -332,8 +332,11 @@
     $('#wf-title').textContent = wf.name;
     $('#wf-desc').textContent = m.desc;
     const dl = $('#btn-download');
-    dl.href = wf.file;
-    dl.setAttribute('download', wf.file.split('/').pop());
+    if (dl.dataset.url) URL.revokeObjectURL(dl.dataset.url);
+    const blob = new Blob([JSON.stringify(wf.raw, null, 2) + '\n'], { type: 'application/json' });
+    dl.dataset.url = URL.createObjectURL(blob);
+    dl.href = dl.dataset.url;
+    dl.setAttribute('download', wf.file);
     $('#side-info').innerHTML = `
       <h4>Problema</h4><p class="muted">${esc(m.problema)}</p>
       <h4>Resultado</h4><ul>${m.resultado.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
