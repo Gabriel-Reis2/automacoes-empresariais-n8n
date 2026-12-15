@@ -1,0 +1,187 @@
+{
+  "name": "03 - Relatório Executivo Diário de Vendas",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 📊 Relatório Executivo Diário\nToda manhã lê as vendas na planilha, calcula os KPIs (faturamento, ticket médio, comparação com o dia anterior, top produtos e vendedores), pede para a IA escrever a análise e envia um e-mail em HTML para a diretoria.\n\n**Credenciais:** Google Sheets, Groq, Gmail.",
+        "height": 300,
+        "width": 400,
+        "color": 6
+      },
+      "id": "a33f97b8-070e-5c2d-9c88-1badb301d529",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-6"
+            }
+          ]
+        }
+      },
+      "id": "48cbb5a0-f920-5fdf-96a7-7140dbad0556",
+      "name": "Todo Dia às 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DA_SUA_PLANILHA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "1e884218-bbe5-5ce1-b6d9-e4874bedaa93",
+      "name": "Ler Vendas (Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Espera colunas: data (dd/MM/yyyy), produto, vendedor, quantidade, valor_total\nconst hoje = DateTime.now().setZone('America/Sao_Paulo');\nconst ontem = hoje.minus({ days: 1 }).toFormat('dd/MM/yyyy');\nconst anteontem = hoje.minus({ days: 2 }).toFormat('dd/MM/yyyy');\n\nconst linhas = $input.all().map(i => i.json);\n// aceita número (1200.5) ou texto no formato brasileiro (\"1.200,50\")\nconst num = v => typeof v === 'number' ? v\n  : String(v).includes(',') ? Number(String(v).replace(/\\./g, '').replace(',', '.')) || 0\n  : Number(v) || 0;\nconst doDia = d => linhas.filter(l => l.data === d);\n\nconst vendasOntem = doDia(ontem);\nconst vendasAnteontem = doDia(anteontem);\nconst soma = arr => arr.reduce((t, l) => t + num(l.valor_total), 0);\n\nconst faturamento = soma(vendasOntem);\nconst faturamentoAnterior = soma(vendasAnteontem);\nconst pedidos = vendasOntem.length;\nconst ticketMedio = pedidos ? faturamento / pedidos : 0;\nconst variacao = faturamentoAnterior ? ((faturamento - faturamentoAnterior) / faturamentoAnterior) * 100 : null;\n\nconst ranking = (campo) => Object.entries(\n  vendasOntem.reduce((acc, l) => { acc[l[campo]] = (acc[l[campo]] || 0) + num(l.valor_total); return acc; }, {})\n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([nome, valor]) => ({ nome, valor }));\n\nconst brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\n\nreturn [{ json: {\n  data_referencia: ontem,\n  faturamento: brl(faturamento),\n  pedidos,\n  ticket_medio: brl(ticketMedio),\n  variacao_dia_anterior: variacao === null ? 'sem base' : `${variacao.toFixed(1)}%`,\n  top_produtos: ranking('produto').map(p => `${p.nome} (${brl(p.valor)})`),\n  top_vendedores: ranking('vendedor').map(p => `${p.nome} (${brl(p.valor)})`),\n} }];"
+      },
+      "id": "0f35e93d-8b4e-5f5b-be65-1a72857fff9f",
+      "name": "Calcular KPIs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Você é um analista de negócios. Com base nos KPIs abaixo, escreva uma análise executiva em português, em HTML simples (<p>, <ul>, <li>, <b>), com no máximo 120 palavras: destaque o desempenho, um ponto de atenção e uma recomendação prática. Não invente números.\n\nKPIs de {{ $json.data_referencia }}:\n{{ JSON.stringify($json, null, 2) }}"
+      },
+      "id": "6d4f1820-dd4f-5912-9189-a2273dc80054",
+      "name": "Analista de Negócios (IA)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "f7debdae-c344-5a31-991f-231b5cf89034",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "diretoria@suaempresa.com.br",
+        "subject": "=📊 Relatório de vendas - {{ $('Calcular KPIs').item.json.data_referencia }}",
+        "message": "=<div style=\"font-family:Arial,sans-serif;max-width:560px\"><h2 style=\"color:#ff6d5a\">Relatório Executivo - {{ $('Calcular KPIs').item.json.data_referencia }}</h2><table cellpadding=\"8\" style=\"border-collapse:collapse;width:100%\"><tr><td><b>Faturamento</b></td><td>{{ $('Calcular KPIs').item.json.faturamento }}</td></tr><tr><td><b>Pedidos</b></td><td>{{ $('Calcular KPIs').item.json.pedidos }}</td></tr><tr><td><b>Ticket médio</b></td><td>{{ $('Calcular KPIs').item.json.ticket_medio }}</td></tr><tr><td><b>Vs. dia anterior</b></td><td>{{ $('Calcular KPIs').item.json.variacao_dia_anterior }}</td></tr></table><p><b>Top produtos:</b> {{ $('Calcular KPIs').item.json.top_produtos.join(', ') }}</p><p><b>Top vendedores:</b> {{ $('Calcular KPIs').item.json.top_vendedores.join(', ') }}</p><h3>Análise da IA</h3>{{ $json.text }}</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4e03e481-b3b4-5345-aacb-19b2ea69b523",
+      "name": "Enviar para Diretoria (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1000,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Todo Dia às 8h": {
+      "main": [
+        [
+          {
+            "node": "Ler Vendas (Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler Vendas (Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Calcular KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular KPIs": {
+      "main": [
+        [
+          {
+            "node": "Analista de Negócios (IA)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analista de Negócios (IA)": {
+      "main": [
+        [
+          {
+            "node": "Enviar para Diretoria (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analista de Negócios (IA)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

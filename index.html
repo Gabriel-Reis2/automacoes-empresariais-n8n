@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Automações Empresariais com n8n | Gabriel Reis</title>
+  <meta name="description" content="Cinco workflows n8n prontos para importar: captação de leads com IA, atendimento no WhatsApp, relatório executivo diário, cobrança automática e monitor de erros.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#inicio"><span class="brand-dot"></span>Automações <b>n8n</b></a>
+    <nav>
+      <a href="#workflows">Workflows</a>
+      <a href="#simulador">Simulador</a>
+      <a href="#roi">Economia</a>
+      <a href="#como-usar">Como usar</a>
+      <a class="nav-gh" href="https://github.com/Gabriel-Reis2/automacoes-empresariais-n8n" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section id="inicio" class="hero">
+      <span class="pill">Workflows &amp; Integração · n8n + IA</span>
+      <h1>Automações <span class="grad">Empresariais</span> com n8n</h1>
+      <p class="lead">Cinco fluxos prontos para importar que tiram do time as tarefas repetitivas: qualificar leads, atender no WhatsApp, montar relatórios, cobrar clientes e vigiar as próprias automações.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#workflows">Explorar os workflows</a>
+        <a class="btn btn-ghost" href="https://github.com/Gabriel-Reis2/automacoes-empresariais-n8n" target="_blank" rel="noopener noreferrer">Ver código no GitHub</a>
+      </div>
+      <div class="stats" id="stats">
+        <div class="stat"><strong data-stat="workflows">5</strong><span>workflows</span></div>
+        <div class="stat"><strong data-stat="nodes">0</strong><span>nós configurados</span></div>
+        <div class="stat"><strong data-stat="ai">0</strong><span>agentes e cadeias de IA</span></div>
+        <div class="stat"><strong>0</strong><span>chaves expostas no código</span></div>
+      </div>
+    </section>
+
+    <!-- EXPLORADOR -->
+    <section id="workflows" class="section">
+      <div class="section-head">
+        <span class="kicker">01 · Explorador</span>
+        <h2>Veja cada fluxo por dentro</h2>
+        <p>O diagrama é desenhado a partir do próprio JSON do n8n. Clique em um nó para ver a configuração, ou rode a simulação para ver o caminho dos dados.</p>
+      </div>
+
+      <div class="tabs" id="tabs" role="tablist"></div>
+
+      <div class="explorer">
+        <div class="explorer-main">
+          <div class="wf-header">
+            <div>
+              <h3 id="wf-title"></h3>
+              <p id="wf-desc"></p>
+            </div>
+            <div class="wf-actions">
+              <button class="btn btn-primary btn-sm" id="btn-run" type="button">▶ Simular execução</button>
+              <a class="btn btn-ghost btn-sm" id="btn-download" download>⬇ Baixar JSON</a>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <svg id="canvas" role="img" aria-label="Diagrama do workflow"></svg>
+          </div>
+          <div class="legend">
+            <span><i class="lg lg-trigger"></i>Gatilho</span>
+            <span><i class="lg lg-ai"></i>IA</span>
+            <span><i class="lg lg-app"></i>Integração</span>
+            <span><i class="lg lg-logic"></i>Lógica</span>
+            <span><i class="lg-dash"></i>Conexão de IA (modelo, memória, parser)</span>
+          </div>
+        </div>
+
+        <aside class="explorer-side">
+          <div class="side-tabs">
+            <button class="side-tab active" data-side="info" type="button">Resumo</button>
+            <button class="side-tab" data-side="node" type="button">Nó</button>
+            <button class="side-tab" data-side="log" type="button">Execução</button>
+          </div>
+          <div class="side-panel active" id="side-info"></div>
+          <div class="side-panel" id="side-node"><p class="muted">Clique em um nó do diagrama para ver os detalhes.</p></div>
+          <div class="side-panel" id="side-log"><p class="muted">Clique em <b>Simular execução</b> para ver o passo a passo.</p></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SIMULADOR -->
+    <section id="simulador" class="section">
+      <div class="section-head">
+        <span class="kicker">02 · Simulador</span>
+        <h2>Teste a qualificação de leads</h2>
+        <p>Preencha como se fosse um cliente chegando pelo site. Aqui no navegador a nota é calculada por regras BANT; no n8n quem decide é o agente de IA (Llama 3.3 70B via Groq), com os mesmos critérios.</p>
+      </div>
+      <div class="sim">
+        <form id="lead-form" class="card sim-form">
+          <label>Nome<input name="nome" required placeholder="Ex.: Ana Souza"></label>
+          <label>Empresa<input name="empresa" placeholder="Ex.: Clínica Bem Viver"></label>
+          <label>Interesse
+            <select name="interesse">
+              <option value="chatbot">Atendimento automático no WhatsApp</option>
+              <option value="crm">Integração de CRM e planilhas</option>
+              <option value="relatorios">Relatórios automáticos</option>
+              <option value="duvida">Só quero entender como funciona</option>
+            </select>
+          </label>
+          <div class="row2">
+            <label>Orçamento
+              <select name="orcamento">
+                <option value="">Não informado</option>
+                <option value="baixo">Até R$ 1.000</option>
+                <option value="medio">R$ 1.000 a R$ 5.000</option>
+                <option value="alto">Acima de R$ 5.000</option>
+              </select>
+            </label>
+            <label>Prazo
+              <select name="prazo">
+                <option value="">Sem prazo</option>
+                <option value="urgente">Este mês</option>
+                <option value="trimestre">Próximos 3 meses</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" name="decisor"> Sou quem decide a contratação</label>
+          <label>Mensagem<textarea name="mensagem" rows="3" placeholder="Conte o que você precisa..."></textarea></label>
+          <button class="btn btn-primary" type="submit">Enviar lead para o fluxo</button>
+        </form>
+
+        <div class="card sim-result" id="sim-result">
+          <div class="sim-empty">
+            <div class="pulse-ring"></div>
+            <p>O resultado aparece aqui: classificação, nota, resumo e o caminho que o lead percorre no workflow.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROI -->
+    <section id="roi" class="section">
+      <div class="section-head">
+        <span class="kicker">03 · Economia</span>
+        <h2>Quanto tempo a empresa recupera?</h2>
+        <p>Ajuste os valores da sua realidade. A estimativa considera 4,3 semanas por mês e o percentual da tarefa que a automação assume.</p>
+      </div>
+      <div class="roi card">
+        <div class="roi-inputs">
+          <label>Horas por semana em tarefas manuais <output id="o-horas">12</output>
+            <input type="range" id="r-horas" min="1" max="60" value="12"></label>
+          <label>Custo da hora da equipe (R$) <output id="o-custo">35</output>
+            <input type="range" id="r-custo" min="15" max="200" step="5" value="35"></label>
+          <label>Parte automatizada <output id="o-pct">70%</output>
+            <input type="range" id="r-pct" min="20" max="95" step="5" value="70"></label>
+        </div>
+        <div class="roi-out">
+          <div><span>Horas livres por mês</span><strong id="roi-h">0 h</strong></div>
+          <div><span>Economia por mês</span><strong id="roi-m">R$ 0</strong></div>
+          <div><span>Economia por ano</span><strong id="roi-a">R$ 0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMO USAR -->
+    <section id="como-usar" class="section">
+      <div class="section-head">
+        <span class="kicker">04 · Como usar</span>
+        <h2>Do download ao fluxo ativo em 4 passos</h2>
+      </div>
+      <ol class="steps">
+        <li class="card"><b>1. Baixe o JSON</b><p>Escolha o workflow no explorador e clique em <i>Baixar JSON</i>, ou clone o repositório.</p></li>
+        <li class="card"><b>2. Importe no n8n</b><p>No n8n: <i>Workflows → Import from File</i>. Funciona no n8n Cloud ou self-hosted (Docker).</p></li>
+        <li class="card"><b>3. Ligue as credenciais</b><p>Crie as credenciais (Groq, Google, Gmail, Telegram) e selecione nos nós. Troque <code>ID_DA_SUA_PLANILHA</code> pelo ID real.</p></li>
+        <li class="card"><b>4. Ative</b><p>Teste com <i>Execute workflow</i>, depois ative. Defina o workflow 05 como <i>Error Workflow</i> dos demais.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Desenvolvido por <a href="https://gabriel-reis2.github.io/portfolio-githubcel/" target="_blank" rel="noopener noreferrer">Gabriel Reis</a> · n8n · Groq · Google Workspace · Evolution API</p>
+  </footer>
+
+  <script src="assets/workflows-data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

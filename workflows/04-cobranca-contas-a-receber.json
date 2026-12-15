@@ -1,0 +1,376 @@
+{
+  "name": "04 - Lembretes de Cobrança e Contas a Receber",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 💰 Contas a Receber\nTodo dia útil verifica as faturas em aberto, envia lembrete amigável 3 dias antes do vencimento, aviso de atraso para faturas vencidas e atualiza a planilha com a data do último contato. Faturas com mais de 15 dias de atraso vão para o financeiro.\n\n**Credenciais:** Google Sheets, Gmail.",
+        "height": 300,
+        "width": 400,
+        "color": 6
+      },
+      "id": "f484f0fb-7d35-587c-bc01-f642344ce2f3",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "c1d19d89-cbb7-5d71-9126-0020cc71035b",
+      "name": "Dias Úteis às 9h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DA_SUA_PLANILHA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "9914840c-83ce-5096-af14-6e16b9e1a459",
+      "name": "Ler Faturas (Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Colunas: id, cliente, email, valor, vencimento (dd/MM/yyyy), status, ultimo_contato\nconst hoje = DateTime.now().setZone('America/Sao_Paulo').startOf('day');\nconst saida = [];\n\nfor (const item of $input.all()) {\n  const f = item.json;\n  if (String(f.status).toLowerCase() === 'pago') continue;\n  if (f.ultimo_contato === hoje.toFormat('dd/MM/yyyy')) continue; // já avisado hoje\n\n  const venc = DateTime.fromFormat(String(f.vencimento), 'dd/MM/yyyy');\n  if (!venc.isValid) continue;\n  const dias = Math.round(venc.diff(hoje, 'days').days); // positivo = faltam X dias\n\n  let tipo = null;\n  if (dias === 3) tipo = 'lembrete';\n  else if (dias < 0 && dias >= -15) tipo = 'atraso';\n  else if (dias < -15) tipo = 'financeiro';\n  if (!tipo) continue;\n\n  saida.push({ json: { ...f, tipo, dias_atraso: Math.max(0, -dias) } });\n}\nreturn saida;"
+      },
+      "id": "4a064d5c-fb93-5ea4-b61c-3c7dadeb0987",
+      "name": "Classificar Faturas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "lembrete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "a1c236a9-cef4-5382-94a0-f3235143c4e6"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Vence em 3 dias"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "atraso",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "9cbdaa54-6d79-5cf6-8655-d7140a66d603"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Em atraso"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "financeiro",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "1ed2bf23-75bd-55b2-ac25-c76849bdc263"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Atraso > 15 dias"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dc6c76f6-3d3d-5615-b2c9-d2106aa7c6fa",
+      "name": "Tipo de Aviso",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Lembrete: sua fatura {{ $json.id }} vence em 3 dias",
+        "message": "=<p>Olá, {{ $json.cliente }}!</p><p>Passando para lembrar que a fatura <b>{{ $json.id }}</b> no valor de <b>R$ {{ $json.valor }}</b> vence em <b>{{ $json.vencimento }}</b>.</p><p>Se já realizou o pagamento, desconsidere esta mensagem. Obrigado!</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "3a37e3a3-5268-53b4-ba9f-2e64ad968ab5",
+      "name": "Lembrete Amigável",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Fatura {{ $json.id }} em aberto há {{ $json.dias_atraso }} dia(s)",
+        "message": "=<p>Olá, {{ $json.cliente }}.</p><p>Identificamos que a fatura <b>{{ $json.id }}</b> (R$ {{ $json.valor }}), com vencimento em {{ $json.vencimento }}, ainda está em aberto.</p><p>Caso precise de uma segunda via ou queira negociar, é só responder este e-mail.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9f50e354-84b4-59ad-96e1-21785da57077",
+      "name": "Aviso de Atraso",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "financeiro@suaempresa.com.br",
+        "subject": "=⚠️ Inadimplência: {{ $json.cliente }} - {{ $json.dias_atraso }} dias",
+        "message": "=<p>A fatura <b>{{ $json.id }}</b> de <b>{{ $json.cliente }}</b> (R$ {{ $json.valor }}) está com {{ $json.dias_atraso }} dias de atraso. Recomenda-se contato direto.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "71159116-3336-51bb-9d2d-97fbc93fdf0b",
+      "name": "Alertar Financeiro",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        480
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "bdf6aa6d-9376-5f00-ade4-df748e7d6842",
+      "name": "Unir Envios",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DA_SUA_PLANILHA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": ""
+        },
+        "operation": "update",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Classificar Faturas').item.json.id }}",
+            "ultimo_contato": "={{ $now.toFormat('dd/MM/yyyy') }}",
+            "status": "={{ $('Classificar Faturas').item.json.tipo === 'lembrete' ? 'aberto' : 'atrasado' }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "ebde9fe7-918e-59f5-bbd5-e13a54e4e19c",
+      "name": "Atualizar Último Contato",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1420,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Dias Úteis às 9h": {
+      "main": [
+        [
+          {
+            "node": "Ler Faturas (Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler Faturas (Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Classificar Faturas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Faturas": {
+      "main": [
+        [
+          {
+            "node": "Tipo de Aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tipo de Aviso": {
+      "main": [
+        [
+          {
+            "node": "Lembrete Amigável",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aviso de Atraso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alertar Financeiro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lembrete Amigável": {
+      "main": [
+        [
+          {
+            "node": "Unir Envios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso de Atraso": {
+      "main": [
+        [
+          {
+            "node": "Unir Envios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alertar Financeiro": {
+      "main": [
+        [
+          {
+            "node": "Unir Envios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir Envios": {
+      "main": [
+        [
+          {
+            "node": "Atualizar Último Contato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

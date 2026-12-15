@@ -1,0 +1,68 @@
+{
+  "name": "05 - Monitor de Erros dos Workflows",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🚨 Monitor de Erros\nDefina este workflow como **Error Workflow** nas configurações dos outros. Quando qualquer automação falhar, você recebe um alerta no Telegram com o nome do workflow, o nó que falhou, a mensagem de erro e o link da execução.\n\n**Variável:** `TELEGRAM_CHAT_ID`. **Credencial:** Telegram.",
+        "height": 300,
+        "width": 400,
+        "color": 6
+      },
+      "id": "3f763b6b-8c60-534b-b2b2-55b71266e63a",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f8e0a266-1942-5d3f-b523-7de527a3c5cd",
+      "name": "Quando um Workflow Falhar",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $vars.TELEGRAM_CHAT_ID }}",
+        "text": "=🚨 *Falha em automação*\n\n*Workflow:* {{ $json.workflow.name }}\n*Nó:* {{ $json.execution.lastNodeExecuted }}\n*Erro:* {{ $json.execution.error.message }}\n*Quando:* {{ $now.toFormat('dd/MM/yyyy HH:mm') }}\n\n[Abrir execução]({{ $json.execution.url }})",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "appendAttribution": false
+        }
+      },
+      "id": "585dac66-3619-598b-9edc-9a914cbe67c4",
+      "name": "Alerta no Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Quando um Workflow Falhar": {
+      "main": [
+        [
+          {
+            "node": "Alerta no Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

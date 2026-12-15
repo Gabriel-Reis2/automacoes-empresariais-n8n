@@ -1,0 +1,370 @@
+{
+  "name": "02 - Atendimento no WhatsApp com Agente de IA",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 💬 Atendimento no WhatsApp\nRecebe mensagens da **Evolution API** (WhatsApp) por webhook, ignora grupos e mensagens enviadas pela própria empresa, responde com um agente de IA que lembra a conversa e registra o atendimento.\n\n**Variáveis:** `EVOLUTION_URL`, `EVOLUTION_INSTANCE` (n8n → Variables).\n**Credenciais:** Groq, Header Auth (apikey da Evolution), Google Sheets.",
+        "height": 320,
+        "width": 400,
+        "color": 6
+      },
+      "id": "bdbb135c-bf55-592b-83f0-4827a8e7bcfc",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-mensagem",
+        "options": {}
+      },
+      "id": "f8ddad1e-f814-5c53-b3bb-c977b2c41e7d",
+      "name": "Webhook - Evolution API",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "476434df-134b-5a05-8fa3-0353cc6f7268"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0923db31-ee12-5188-890a-0f9eba7a9e00",
+              "name": "telefone",
+              "value": "={{ $json.body.data.key.remoteJid.split('@')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "f9f9acd6-2eff-5ff3-bab2-bb768b7dc884",
+              "name": "nome",
+              "value": "={{ $json.body.data.pushName || 'Cliente' }}",
+              "type": "string"
+            },
+            {
+              "id": "914916b0-33be-5f05-b65f-a60ea4d96354",
+              "name": "texto",
+              "value": "={{ $json.body.data.message.conversation || $json.body.data.message.extendedTextMessage?.text || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "73f702b6-baf3-554d-8344-8984c1621777",
+              "name": "de_mim",
+              "value": "={{ $json.body.data.key.fromMe }}",
+              "type": "boolean"
+            },
+            {
+              "id": "4c89f489-81db-5e2a-be61-2fe7e5ddc065",
+              "name": "grupo",
+              "value": "={{ $json.body.data.key.remoteJid.endsWith('@g.us') }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d6ac7527-5f39-585d-84c1-27fbedc5f3ef",
+      "name": "Extrair Mensagem",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4b188d0-67eb-545d-86bd-0caf79137dfb",
+              "leftValue": "={{ $json.de_mim }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "82bcd089-5692-583d-afec-2ace8234aa76",
+              "leftValue": "={{ $json.grupo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cfba0880-e58a-5bfe-8432-ffbbb70c8258",
+              "leftValue": "={{ $json.texto }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b889ca55-a047-5504-ba9b-26c676681c0b",
+      "name": "É Mensagem de Cliente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.texto }}",
+        "options": {
+          "systemMessage": "=Você é a assistente virtual da empresa, atendendo pelo WhatsApp. O cliente se chama {{ $json.nome }}.\n\nObjetivos:\n1. Responder dúvidas sobre serviços, horários e preços de forma cordial e objetiva (no máximo 3 parágrafos curtos).\n2. Quando o cliente quiser agendar ou comprar, coletar nome, serviço desejado e melhor dia/horário.\n3. Se não souber a resposta ou o cliente pedir um humano, diga que vai transferir para a equipe e inclua a palavra #HUMANO no final.\n\nInformações da empresa (edite aqui):\n- Horário: segunda a sexta, 9h às 18h; sábado, 9h às 13h.\n- Endereço: Rua Exemplo, 123 - Centro.\n\nNunca invente preços ou informações que não estão acima."
+        }
+      },
+      "id": "01d65fd2-9314-51ff-94f6-ae9bb20c26f1",
+      "name": "Agente de Atendimento",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "30b62480-0e1f-5e3c-a6f5-5bb9c3ed3294",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        600,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extrair Mensagem').item.json.telefone }}",
+        "contextWindowLength": 10
+      },
+      "id": "7b9279ac-8451-5225-ae39-c30e460a8123",
+      "name": "Memória da Conversa",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        780,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.EVOLUTION_URL }}/message/sendText/{{ $vars.EVOLUTION_INSTANCE }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $('Extrair Mensagem').item.json.telefone, text: $json.output.replace('#HUMANO', '').trim() }) }}",
+        "options": {}
+      },
+      "id": "0a98e04f-adfe-5aac-a280-15abac50d492",
+      "name": "Enviar Resposta (Evolution API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9e68c6a1-5989-56c3-9a63-6bc64eca8b99",
+              "leftValue": "={{ $('Agente de Atendimento').item.json.output }}",
+              "rightValue": "#HUMANO",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c0e1be2-da54-5b68-9c6b-4a7a5c4913d2",
+      "name": "Precisa de Humano?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DA_SUA_PLANILHA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": ""
+        },
+        "operation": "append",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "data": "={{ $now.toFormat('dd/MM/yyyy HH:mm') }}",
+            "telefone": "={{ $('Extrair Mensagem').item.json.telefone }}",
+            "nome": "={{ $('Extrair Mensagem').item.json.nome }}",
+            "ultima_mensagem": "={{ $('Extrair Mensagem').item.json.texto }}",
+            "status": "aguardando atendente"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "283a5ec7-10a5-50e8-a255-d72667bc60bf",
+      "name": "Registrar Transferência",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1480,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Evolution API": {
+      "main": [
+        [
+          {
+            "node": "Extrair Mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Mensagem": {
+      "main": [
+        [
+          {
+            "node": "É Mensagem de Cliente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É Mensagem de Cliente?": {
+      "main": [
+        [
+          {
+            "node": "Agente de Atendimento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de Atendimento": {
+      "main": [
+        [
+          {
+            "node": "Enviar Resposta (Evolution API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Resposta (Evolution API)": {
+      "main": [
+        [
+          {
+            "node": "Precisa de Humano?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Precisa de Humano?": {
+      "main": [
+        [
+          {
+            "node": "Registrar Transferência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de Atendimento",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memória da Conversa": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente de Atendimento",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

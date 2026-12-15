@@ -1,0 +1,3 @@
+id,cliente,email,valor,vencimento,status,ultimo_contato
+NF-1042,Mercado Sol,financeiro@exemplo.com,"450,00",18/12/2026,aberto,
+NF-0998,Studio Ritmo,contato@exemplo.com,"1.200,00",09/12/2026,aberto,

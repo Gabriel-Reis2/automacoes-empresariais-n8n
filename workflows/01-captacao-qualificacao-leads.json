@@ -1,0 +1,442 @@
+{
+  "name": "01 - Captação e Qualificação de Leads com IA",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🎯 Captação e Qualificação de Leads\nRecebe o formulário do site por **webhook**, a IA classifica o lead (quente, morno ou frio) com pontuação de 0 a 100, grava tudo no CRM (Google Sheets) e avisa o time comercial por e-mail quando o lead é quente.\n\n**Credenciais:** Groq, Google Sheets OAuth2, Gmail OAuth2.",
+        "height": 300,
+        "width": 380,
+        "color": 6
+      },
+      "id": "c226f736-5fa3-5b44-8e19-2bd11ac004e7",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "novo-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "8a901fe0-733a-5339-aa22-63a43e482577",
+      "name": "Webhook - Formulário do Site",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "2b4c2cc9-9fdc-5fbf-a649-8dc610292346"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "23513bda-2950-57e0-8be2-77b25161dc60",
+              "name": "nome",
+              "value": "={{ $json.body.nome.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "d7d2eb2b-8a7a-5d77-8d36-d27f357115b5",
+              "name": "email",
+              "value": "={{ $json.body.email.toLowerCase().trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "28b185fb-45e9-56c4-ad78-5626f96d69ad",
+              "name": "telefone",
+              "value": "={{ ($json.body.telefone || '').replace(/\\D/g, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "2883bf11-641d-535d-b296-47119eedaaeb",
+              "name": "empresa",
+              "value": "={{ $json.body.empresa || 'Não informado' }}",
+              "type": "string"
+            },
+            {
+              "id": "5ea368fe-4ee3-56f8-a891-3b8a0e00497b",
+              "name": "interesse",
+              "value": "={{ $json.body.interesse }}",
+              "type": "string"
+            },
+            {
+              "id": "1f300ef1-1851-58a2-ba05-7a425db9ee1b",
+              "name": "orcamento",
+              "value": "={{ $json.body.orcamento || 'Não informado' }}",
+              "type": "string"
+            },
+            {
+              "id": "48794c3c-4120-545e-b9da-81cbd6cec2e6",
+              "name": "mensagem",
+              "value": "={{ $json.body.mensagem || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "d4d67ba0-807e-5a54-901c-c31602a583a7",
+              "name": "recebido_em",
+              "value": "={{ $now.toFormat('dd/MM/yyyy HH:mm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7e2bc697-23c2-5887-9fbd-6965534ebde8",
+      "name": "Normalizar Dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead recebido:\nNome: {{ $json.nome }}\nEmpresa: {{ $json.empresa }}\nInteresse: {{ $json.interesse }}\nOrçamento: {{ $json.orcamento }}\nMensagem: {{ $json.mensagem }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Você é um SDR (pré-vendas) experiente. Avalie o lead pelo critério BANT (Budget, Authority, Need, Timing) usando SOMENTE as informações recebidas, sem inventar dados.\n\nRegras de classificação:\n- quente (score 70-100): necessidade clara, orçamento informado e urgência.\n- morno (score 40-69): interesse real, mas faltam orçamento ou prazo.\n- frio (score 0-39): curiosidade, sem necessidade definida.\n\nResponda apenas no formato JSON pedido."
+        }
+      },
+      "id": "01808d03-7a0c-519a-837c-8ea2d1e4342f",
+      "name": "Agente Qualificador",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "2bf0bea9-830e-5a19-bdde-f55cd29e292b",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        400,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"classificacao\": \"quente\",\n  \"score\": 85,\n  \"resumo\": \"Clínica com 3 unidades quer automatizar agendamentos ainda este mês.\",\n  \"proxima_acao\": \"Ligar em até 1 hora e oferecer demonstração.\"\n}"
+      },
+      "id": "1364aa93-ed09-57b1-b2c8-ad8bc5cc6698",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4d984de5-c197-5f78-bcb8-8f01d1588b31",
+              "name": "nome",
+              "value": "={{ $('Normalizar Dados').item.json.nome }}",
+              "type": "string"
+            },
+            {
+              "id": "7c1c85c4-cfa3-5fa3-8a3f-89fdc7cfe0db",
+              "name": "email",
+              "value": "={{ $('Normalizar Dados').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "0b8eee95-d97d-5dad-9823-012cf60af1bd",
+              "name": "telefone",
+              "value": "={{ $('Normalizar Dados').item.json.telefone }}",
+              "type": "string"
+            },
+            {
+              "id": "3ef74738-0b7f-5795-99a9-771db6d482b4",
+              "name": "empresa",
+              "value": "={{ $('Normalizar Dados').item.json.empresa }}",
+              "type": "string"
+            },
+            {
+              "id": "14ff1385-b357-5134-9079-84130e51eb9d",
+              "name": "interesse",
+              "value": "={{ $('Normalizar Dados').item.json.interesse }}",
+              "type": "string"
+            },
+            {
+              "id": "87c5f53a-af14-5d42-99ec-815f7acc1d36",
+              "name": "orcamento",
+              "value": "={{ $('Normalizar Dados').item.json.orcamento }}",
+              "type": "string"
+            },
+            {
+              "id": "abb96e1a-e188-50bc-bc0d-6f9cec832497",
+              "name": "recebido_em",
+              "value": "={{ $('Normalizar Dados').item.json.recebido_em }}",
+              "type": "string"
+            },
+            {
+              "id": "baa41172-d30a-56db-94b2-55dfcf365d1f",
+              "name": "classificacao",
+              "value": "={{ $json.output.classificacao }}",
+              "type": "string"
+            },
+            {
+              "id": "c1225ba0-6331-586d-95f9-65eb3e572356",
+              "name": "score",
+              "value": "={{ $json.output.score }}",
+              "type": "number"
+            },
+            {
+              "id": "61016f6b-c9c2-5cd1-9a0a-6f7543781adf",
+              "name": "resumo_ia",
+              "value": "={{ $json.output.resumo }}",
+              "type": "string"
+            },
+            {
+              "id": "8a1543f7-e874-5c3a-93dd-c6d91033be35",
+              "name": "proxima_acao",
+              "value": "={{ $json.output.proxima_acao }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d0ffa0f0-75f5-5489-a02d-77cd3cfc2697",
+      "name": "Juntar Lead + Análise",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DA_SUA_PLANILHA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": ""
+        },
+        "operation": "append",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "d9814a18-c4a6-58f3-a946-0e17578b8d25",
+      "name": "Salvar no CRM (Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1020,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6fd178b8-8183-5b85-b1c0-fde0a05ba72f",
+              "leftValue": "={{ $('Juntar Lead + Análise').item.json.classificacao }}",
+              "rightValue": "quente",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0c313830-ccba-5e25-a7a4-c69d8e627545",
+      "name": "Lead Quente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "vendas@suaempresa.com.br",
+        "subject": "=🔥 Lead quente: {{ $('Juntar Lead + Análise').item.json.nome }} ({{ $('Juntar Lead + Análise').item.json.score }}/100)",
+        "message": "=<h2>Novo lead quente</h2><p><b>Nome:</b> {{ $('Juntar Lead + Análise').item.json.nome }}<br><b>Empresa:</b> {{ $('Juntar Lead + Análise').item.json.empresa }}<br><b>Telefone:</b> {{ $('Juntar Lead + Análise').item.json.telefone }}<br><b>E-mail:</b> {{ $('Juntar Lead + Análise').item.json.email }}</p><p><b>Resumo da IA:</b> {{ $('Juntar Lead + Análise').item.json.resumo_ia }}</p><p><b>Próxima ação:</b> {{ $('Juntar Lead + Análise').item.json.proxima_acao }}</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b876eb9f-f2e5-52ba-b0f0-94d63f2e07ac",
+      "name": "Avisar Vendedor (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1460,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"mensagem\": \"Recebemos seu contato! Em breve nossa equipe fala com você.\" } }}",
+        "options": {}
+      },
+      "id": "9e546ef2-2fba-500a-94ec-625a42488365",
+      "name": "Responder ao Site",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Formulário do Site": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Dados": {
+      "main": [
+        [
+          {
+            "node": "Agente Qualificador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Qualificador": {
+      "main": [
+        [
+          {
+            "node": "Juntar Lead + Análise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar Lead + Análise": {
+      "main": [
+        [
+          {
+            "node": "Salvar no CRM (Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar no CRM (Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Lead Quente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar Vendedor (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Responder ao Site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Quente?": {
+      "main": [
+        [
+          {
+            "node": "Avisar Vendedor (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder ao Site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Qualificador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agente Qualificador",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
